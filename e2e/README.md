@@ -40,12 +40,12 @@ Each bug has a test tagged `@known-bug` that uses `test.fail()`. The test passes
 
 | ID     | Severity | Bug                                                                                                                          |
 | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| BUG-01 | Medium   | Empty lists come back as `null`, not `[]`: `GET /targets` on a new database, and history for a target that has no checks yet. |
-| BUG-02 | Medium   | URL validation only checks for the `http` prefix, so `httpfoo`, `http://` and `https://` are accepted and then checked forever. |
-| BUG-03 | Medium   | Adding a duplicate URL returns 500 and leaks the raw SQLite error (`UNIQUE constraint failed: targets.url`), not 409.          |
-| BUG-04 | Low      | `GET /targets` and history use Go field names (`ID`, `URL`, `CreatedAt`), but `POST /targets` returns `id`/`url`.             |
-| BUG-05 | Low      | `GET /targets/{id}/history` for a target that does not exist returns 200 with `null`, not 404.                               |
-| BUG-06 | High     | Concurrent writes fail with `database is locked (SQLITE_BUSY)` and return 500. The database has no `busy_timeout`, no WAL mode and no connection limit. A scheduler tick that runs during API traffic can drop check results. |
+| [BUG-01](https://github.com/Harshupadhyay-10/uptimer/issues/2) | Medium   | Empty lists come back as `null`, not `[]`: `GET /targets` on a new database, and history for a target that has no checks yet. |
+| [BUG-02](https://github.com/Harshupadhyay-10/uptimer/issues/3) | Medium   | URL validation only checks for the `http` prefix, so `httpfoo`, `http://` and `https://` are accepted and then checked forever. |
+| [BUG-03](https://github.com/Harshupadhyay-10/uptimer/issues/4) | Medium   | Adding a duplicate URL returns 500 and leaks the raw SQLite error (`UNIQUE constraint failed: targets.url`), not 409.          |
+| [BUG-04](https://github.com/Harshupadhyay-10/uptimer/issues/5) | Low      | `GET /targets` and history use Go field names (`ID`, `URL`, `CreatedAt`), but `POST /targets` returns `id`/`url`.             |
+| [BUG-05](https://github.com/Harshupadhyay-10/uptimer/issues/6) | Low      | `GET /targets/{id}/history` for a target that does not exist returns 200 with `null`, not 404.                               |
+| [BUG-06](https://github.com/Harshupadhyay-10/uptimer/issues/7) | High     | Concurrent writes fail with `database is locked (SQLITE_BUSY)` and return 500. The database has no `busy_timeout`, no WAL mode and no connection limit. A scheduler tick that runs during API traffic can drop check results. |
 
 Found by reading the code. These cannot be seen over HTTP, so they have no tests:
 
