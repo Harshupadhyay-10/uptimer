@@ -1,0 +1,18 @@
+{
+  "name": "uptimer-e2e",
+  "version": "1.0.0",
+  "description": "Playwright API tests for uptimer",
+  "scripts": {
+    "test": "playwright test",
+    "test:fast": "playwright test --project=fresh-db --project=api",
+    "test:known-bugs": "playwright test --grep @known-bug",
+    "report": "playwright show-report"
+  },
+  "type": "commonjs",
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "@types/node": "^26.6.12",
+    "typescript": "^7.0.2"
+  },
+  "private": true
+}
