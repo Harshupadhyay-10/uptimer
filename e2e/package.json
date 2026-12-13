@@ -5,7 +5,6 @@
   "scripts": {
     "test": "playwright test",
     "test:fast": "playwright test --project=fresh-db --project=api",
-    "test:known-bugs": "playwright test --grep @known-bug",
     "report": "playwright show-report"
   },
   "type": "commonjs",

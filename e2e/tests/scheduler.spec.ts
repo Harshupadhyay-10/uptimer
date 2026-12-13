@@ -14,5 +14,5 @@ test("the background scheduler checks new targets without being asked @slow", as
     .toBeGreaterThanOrEqual(1);
 
   const [latest] = await (await uptimer.history(id)).json();
-  expect(latest).toMatchObject({ TargetID: id, StatusCode: 200, Error: "" });
+  expect(latest).toMatchObject({ target_id: id, status_code: 200, error: "" });
 });

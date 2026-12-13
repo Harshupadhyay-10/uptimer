@@ -2,7 +2,7 @@
 
 Black-box tests for the uptimer REST API, written with Playwright's `request` API. They build and run the real Go binary, point it at a small local website the tests control, and check what comes back over HTTP.
 
-**40 tests, about 30 seconds.** They run on every push and pull request in [GitHub Actions](../.github/workflows/e2e.yml), after `go vet` and `go test`.
+**43 tests, about 30 seconds, run in parallel.** They run on every push and pull request in [GitHub Actions](../.github/workflows/e2e.yml), after `go vet` and `go test`.
 
 ## Run it
 
@@ -11,7 +11,6 @@ cd e2e
 npm ci
 npm test                  # everything, including one real 30 s scheduler tick
 npm run test:fast         # skip the scheduler test
-npm run test:known-bugs   # only the tests that document open bugs
 npm run report            # open the HTML report
 ```
 
@@ -36,7 +35,7 @@ Go 1.22+ and Node 20+ are required. Port 8080 must be free, because `main.go` ha
 
 ## Bugs found
 
-Each bug has a test tagged `@known-bug` that uses `test.fail()`. The test passes while the bug exists. Once someone fixes the bug, the test starts failing, which is the reminder to remove the `test.fail()` line so the test becomes a normal regression guard.
+All 6 bugs below are **fixed**, and each issue was closed by the fix PR. Their tests now run as ordinary regression tests. Because BUG-06 is fixed, the suite now runs in parallel; it used to need a single worker.
 
 | ID     | Severity | Bug                                                                                                                          |
 | ------ | -------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -47,8 +46,8 @@ Each bug has a test tagged `@known-bug` that uses `test.fail()`. The test passes
 | [BUG-05](https://github.com/Harshupadhyay-10/uptimer/issues/6) | Low      | `GET /targets/{id}/history` for a target that does not exist returns 200 with `null`, not 404.                               |
 | [BUG-06](https://github.com/Harshupadhyay-10/uptimer/issues/7) | High     | Concurrent writes fail with `database is locked (SQLITE_BUSY)` and return 500. The database has no `busy_timeout`, no WAL mode and no connection limit. A scheduler tick that runs during API traffic can drop check results. |
 
-Found by reading the code. These cannot be seen over HTTP, so they have no tests:
+Found by reading the code, and also fixed:
 
-- **Shutdown is not graceful.** The signal handler calls `os.Exit(0)`, which skips the deferred `sched.Stop()` and `store.Close()`. That contradicts the README's "no mid-check interruptions".
-- **Server errors are logged as UP.** The scheduler logs any response without a network error as `UP`, so a 500 or 503 counts as healthy.
-- **`uptimer.db` is committed** to the repository.
+- **Graceful shutdown.** `main.go` now uses `http.Server.Shutdown`, so in-flight requests finish and the deferred `sched.Stop()` / `store.Close()` run.
+- **Server errors are logged as DOWN.** The scheduler now logs 5xx responses as `DOWN`, not `UP`.
+- **`uptimer.db` is no longer committed.** `*.db` files are git-ignored.

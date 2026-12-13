@@ -85,6 +85,8 @@ func (s *Scheduler) runChecks() {
 		}
 		if r.Err != nil {
 			log.Printf("DOWN %s | error: %v", r.URL, r.Err)
+		} else if r.StatusCode >= 500 {
+			log.Printf("DOWN %s | status: %d | latency: %v", r.URL, r.StatusCode, r.Latency)
 		} else {
 			log.Printf("UP   %s | status: %d | latency: %v", r.URL, r.StatusCode, r.Latency)
 		}

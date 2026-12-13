@@ -1,6 +1,8 @@
 package main
 
 import (
+	"context"
+	"errors"
 	"log"
 	"net/http"
 	"os"
@@ -30,17 +32,25 @@ func main() {
 	server := api.New(store)
 	server.RegisterRoutes(mux)
 
-	// Graceful shutdown on Ctrl+C
+	srv := &http.Server{Addr: ":8080", Handler: mux}
+
+	// Graceful shutdown on Ctrl+C: stop accepting requests and let in-flight
+	// ones finish, then return from main so the deferred sched.Stop() and
+	// store.Close() run. (os.Exit would skip them.)
 	go func() {
 		quit := make(chan os.Signal, 1)
 		signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
 		<-quit
 		log.Println("Shutting down...")
-		os.Exit(0)
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+		if err := srv.Shutdown(ctx); err != nil {
+			log.Println("shutdown:", err)
+		}
 	}()
 
 	log.Println("Uptimer API running on http://localhost:8080")
-	if err := http.ListenAndServe(":8080", mux); err != nil {
+	if err := srv.ListenAndServe(); err != nil && !errors.Is(err, http.ErrServerClosed) {
 		log.Fatal(err)
 	}
 }
