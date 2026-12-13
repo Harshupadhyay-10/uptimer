@@ -1,5 +1,7 @@
 # Uptimer
 
+[![API tests](https://github.com/Harshupadhyay-10/uptimer/actions/workflows/e2e.yml/badge.svg)](https://github.com/Harshupadhyay-10/uptimer/actions/workflows/e2e.yml)
+
 A URL uptime monitor written in Go. It checks whether your URLs are up, stores the results in SQLite, and exposes a REST API to manage everything. A background scheduler re-checks targets automatically so you don't have to.
 
 I built this to get comfortable with Go's concurrency model — goroutines, channels, the fan-out/fan-in pattern — while making something actually useful.
@@ -49,6 +51,14 @@ curl http://localhost:8080/targets/1/check
 
 # Pull check history (last 20)
 curl http://localhost:8080/targets/1/history
+```
+
+## Testing
+
+40 black-box API tests written with Playwright run against the real binary and a local stub website. They cover validation, live checks (healthy, failing, slow, unreachable, timeout), history, the background scheduler and concurrent writes. They run in GitHub Actions on every push. The suite found 6 bugs, each documented with a failing-by-design test. See [e2e/README.md](e2e/README.md).
+
+```bash
+cd e2e && npm ci && npm test
 ```
 
 ## Things I learned building this
