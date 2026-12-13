@@ -91,17 +91,17 @@ test.describe("GET /targets/{id}/history", () => {
     const history = await res.json();
 
     expect(history).toHaveLength(2);
-    expect(history.every((c: { TargetID: number }) => c.TargetID === id)).toBe(true);
-    expect(Date.parse(history[0].CheckedAt)).toBeGreaterThanOrEqual(Date.parse(history[1].CheckedAt));
-    expect(Date.parse(history[0].CheckedAt)).toBe(Date.parse(second.checked_at));
-    expect(Date.parse(history[1].CheckedAt)).toBe(Date.parse(first.checked_at));
+    expect(history.every((c: { target_id: number }) => c.target_id === id)).toBe(true);
+    expect(Date.parse(history[0].checked_at)).toBeGreaterThanOrEqual(Date.parse(history[1].checked_at));
+    expect(Date.parse(history[0].checked_at)).toBe(Date.parse(second.checked_at));
+    expect(Date.parse(history[1].checked_at)).toBe(Date.parse(first.checked_at));
   });
 
   test("stores failures with their error message", async ({ uptimer, site }) => {
     const id = await uptimer.createTarget(site.url("/status/500"));
     await uptimer.check(id);
     const [latest] = await (await uptimer.history(id)).json();
-    expect(latest).toMatchObject({ StatusCode: 500, Error: "" });
+    expect(latest).toMatchObject({ status_code: 500, error: "" });
   });
 
   test("keeps histories of different targets apart", async ({ uptimer, site }) => {
@@ -127,13 +127,11 @@ test.describe("GET /targets/{id}/history", () => {
     await expectStatus(await uptimer.history("abc"), 400);
   });
 
-  test("returns 404 for an unknown target @known-bug", async ({ uptimer }) => {
-    test.fail(true, "BUG-05: history does not check that the target exists and answers 200 with `null`");
+  test("returns 404 for an unknown target", async ({ uptimer }) => {
     await expectStatus(await uptimer.history(999_999), 404);
   });
 
-  test("returns an empty array for a target with no checks yet @known-bug", async ({ uptimer, site }) => {
-    test.fail(true, "BUG-01: same nil-slice issue as the target list; the body is `null`");
+  test("returns an empty array for a target with no checks yet", async ({ uptimer, site }) => {
     const id = await uptimer.createTarget(site.url());
     expect(await (await uptimer.history(id)).json()).toEqual([]);
   });

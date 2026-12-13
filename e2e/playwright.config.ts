@@ -7,10 +7,7 @@ const UPTIMER_URL = "http://localhost:8080";
 
 export default defineConfig({
   testDir: "./tests",
-  // One test at a time: uptimer's SQLite setup fails concurrent writes (BUG-06),
-  // and only the dedicated stress test should exercise that.
-  fullyParallel: false,
-  workers: 1,
+  fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 1 : 0,
   reporter: isCI

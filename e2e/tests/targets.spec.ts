@@ -16,7 +16,7 @@ test.describe("POST /targets", () => {
     const id = await uptimer.createTarget(url);
 
     const targets = await (await uptimer.listTargets()).json();
-    expect(targets).toContainEqual(expect.objectContaining({ ID: id, URL: url }));
+    expect(targets).toContainEqual(expect.objectContaining({ id, url }));
   });
 
   test("ids are unique and increasing", async ({ uptimer, site }) => {
@@ -26,8 +26,7 @@ test.describe("POST /targets", () => {
     expect([...ids].sort((a, b) => a - b)).toEqual(ids);
   });
 
-  test("handles concurrent creates without errors @known-bug", async ({ uptimer, site }) => {
-    test.fail(true, "BUG-06: concurrent writes hit 'database is locked (SQLITE_BUSY)' and return 500; SQLite has no busy_timeout or WAL mode");
+  test("handles concurrent creates without errors", async ({ uptimer, site }) => {
     const urls = Array.from({ length: 50 }, () => site.url());
     const results = await Promise.all(urls.map((u) => uptimer.addTarget(u)));
     const failures = await Promise.all(results.filter((r) => r.status() !== 201).map((r) => r.text()));
@@ -37,8 +36,8 @@ test.describe("POST /targets", () => {
   const invalid: [string, unknown, string][] = [
     ["an empty url", "", "url is required"],
     ["a missing url", undefined, "url is required"],
-    ["an ftp url", "ftp://example.com", "url must start with http or https"],
-    ["a bare hostname", "example.com", "url must start with http or https"],
+    ["an ftp url", "ftp://example.com", "url must be an absolute http or https URL with a host"],
+    ["a bare hostname", "example.com", "url must be an absolute http or https URL with a host"],
   ];
   for (const [name, url, error] of invalid) {
     test(`rejects ${name} with 400`, async ({ uptimer }) => {
@@ -54,34 +53,37 @@ test.describe("POST /targets", () => {
     expect(await res.json()).toEqual({ error: "invalid JSON body" });
   });
 
+  test("a database error never leaks into the response", async ({ uptimer, site }) => {
+    const url = site.url();
+    await uptimer.createTarget(url);
+    expect(await (await uptimer.addTarget(url)).text()).not.toMatch(/constraint|sqlite|SQL/i);
+  });
+
   test("rejects a url field of the wrong type", async ({ uptimer }) => {
     await expectStatus(await uptimer.addTarget(12345), 400);
   });
 
-  for (const url of ["httpfoo", "http://", "https://"]) {
-    test(`rejects the malformed url "${url}" @known-bug`, async ({ uptimer }) => {
-      test.fail(true, "BUG-02: validation only checks the 'http' prefix, so malformed URLs are stored and checked forever");
+  for (const url of ["httpfoo", "http://", "https://", "http:/missing-slash", "javascript://x"]) {
+    test(`rejects the malformed url "${url}"`, async ({ uptimer }) => {
       await expectStatus(await uptimer.addTarget(url), 400);
     });
   }
 
-  test("answers a duplicate url with 409 Conflict and no database internals @known-bug", async ({ uptimer, site }) => {
-    test.fail(true, "BUG-03: a duplicate returns 500 and leaks the raw SQLite error ('UNIQUE constraint failed: targets.url')");
+  test("answers a duplicate url with 409 Conflict and no database internals", async ({ uptimer, site }) => {
     const url = site.url();
     await uptimer.createTarget(url);
 
     const res = await uptimer.addTarget(url);
-    expect(await res.text()).not.toMatch(/constraint|sqlite/i);
     await expectStatus(res, 409);
+    expect(await res.json()).toEqual({ error: "target already exists" });
   });
 });
 
 test.describe("GET /targets", () => {
-  test("uses the same lowercase field names as POST /targets @known-bug", async ({ uptimer, site }) => {
-    test.fail(true, "BUG-04: the list serialises Go field names (ID, URL, CreatedAt) while POST returns id/url");
+  test("uses the same lowercase field names as POST /targets", async ({ uptimer, site }) => {
     const id = await uptimer.createTarget(site.url());
     const targets = await (await uptimer.listTargets()).json();
-    expect(targets.find((t: { ID: number }) => t.ID === id)).toEqual(
+    expect(targets.find((t: { id: number }) => t.id === id)).toEqual(
       expect.objectContaining({ id, url: expect.any(String), created_at: expect.any(String) }),
     );
   });
@@ -89,9 +91,9 @@ test.describe("GET /targets", () => {
   test("reports a valid creation timestamp", async ({ uptimer, site }) => {
     const before = Date.now();
     const id = await uptimer.createTarget(site.url());
-    const target = (await (await uptimer.listTargets()).json()).find((t: { ID: number }) => t.ID === id);
+    const target = (await (await uptimer.listTargets()).json()).find((t: { id: number }) => t.id === id);
 
-    const created = Date.parse(target.CreatedAt);
+    const created = Date.parse(target.created_at);
     expect(created).toBeGreaterThanOrEqual(before - 2_000);
     expect(created).toBeLessThanOrEqual(Date.now() + 2_000);
   });

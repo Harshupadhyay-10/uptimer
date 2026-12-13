@@ -1,10 +1,12 @@
 package api
 
 import (
+	"database/sql"
 	"encoding/json"
+	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
-	"strings"
 	"time"
 
 	"github.com/Harshupadhyay-10/uptimer/internal/checker"
@@ -55,14 +57,19 @@ func (s *Server) addTarget(w http.ResponseWriter, r *http.Request) {
 		writeError(w, http.StatusBadRequest, "url is required")
 		return
 	}
-	if !strings.HasPrefix(body.URL, "http") {
-		writeError(w, http.StatusBadRequest, "url must start with http or https")
+	if !validURL(body.URL) {
+		writeError(w, http.StatusBadRequest, "url must be an absolute http or https URL with a host")
 		return
 	}
 
 	id, err := s.store.AddTarget(body.URL)
+	if errors.Is(err, storage.ErrDuplicate) {
+		writeError(w, http.StatusConflict, "target already exists")
+		return
+	}
 	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to add target: "+err.Error())
+		// Don't leak database internals to the client.
+		writeError(w, http.StatusInternalServerError, "failed to add target")
 		return
 	}
 
@@ -70,6 +77,32 @@ func (s *Server) addTarget(w http.ResponseWriter, r *http.Request) {
 		"id":  id,
 		"url": body.URL,
 	})
+}
+
+// validURL accepts only absolute http(s) URLs that name a host.
+func validURL(raw string) bool {
+	u, err := url.Parse(raw)
+	return err == nil && (u.Scheme == "http" || u.Scheme == "https") && u.Host != ""
+}
+
+// lookupTarget parses the {id} path value and loads the target, writing the
+// 400/404/500 response itself when that fails.
+func (s *Server) lookupTarget(w http.ResponseWriter, r *http.Request) (storage.Target, bool) {
+	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "invalid target id")
+		return storage.Target{}, false
+	}
+	t, err := s.store.GetTarget(id)
+	if errors.Is(err, sql.ErrNoRows) {
+		writeError(w, http.StatusNotFound, "target not found")
+		return storage.Target{}, false
+	}
+	if err != nil {
+		writeError(w, http.StatusInternalServerError, "failed to fetch target")
+		return storage.Target{}, false
+	}
+	return t, true
 }
 
 // listTargets handles GET /targets
@@ -85,29 +118,11 @@ func (s *Server) listTargets(w http.ResponseWriter, r *http.Request) {
 // checkTarget handles GET /targets/{id}/check
 // Runs a live check against the target right now.
 func (s *Server) checkTarget(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid target id")
+	target, ok := s.lookupTarget(w, r)
+	if !ok {
 		return
 	}
-
-	targets, err := s.store.ListTargets()
-	if err != nil {
-		writeError(w, http.StatusInternalServerError, "failed to fetch targets")
-		return
-	}
-
-	var targetURL string
-	for _, t := range targets {
-		if t.ID == id {
-			targetURL = t.URL
-			break
-		}
-	}
-	if targetURL == "" {
-		writeError(w, http.StatusNotFound, "target not found")
-		return
-	}
+	id, targetURL := target.ID, target.URL
 
 	result := checker.Check(targetURL, 5*time.Second)
 
@@ -132,13 +147,12 @@ func (s *Server) checkTarget(w http.ResponseWriter, r *http.Request) {
 
 // targetHistory handles GET /targets/{id}/history
 func (s *Server) targetHistory(w http.ResponseWriter, r *http.Request) {
-	id, err := strconv.ParseInt(r.PathValue("id"), 10, 64)
-	if err != nil {
-		writeError(w, http.StatusBadRequest, "invalid target id")
+	target, ok := s.lookupTarget(w, r)
+	if !ok {
 		return
 	}
 
-	checks, err := s.store.ChecksForTarget(id, 20)
+	checks, err := s.store.ChecksForTarget(target.ID, 20)
 	if err != nil {
 		writeError(w, http.StatusInternalServerError, "failed to fetch history")
 		return

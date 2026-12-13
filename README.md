@@ -55,7 +55,7 @@ curl http://localhost:8080/targets/1/history
 
 ## Testing
 
-40 black-box API tests written with Playwright run against the real binary and a local stub website. They cover validation, live checks (healthy, failing, slow, unreachable, timeout), history, the background scheduler and concurrent writes. They run in GitHub Actions on every push. The suite found 6 bugs, each documented with a failing-by-design test. See [e2e/README.md](e2e/README.md).
+43 black-box API tests written with Playwright run against the real binary and a local stub website. They cover validation, live checks (healthy, failing, slow, unreachable, timeout), history, the background scheduler and concurrent writes. They run in GitHub Actions on every push. The suite found 6 bugs, which are now fixed and covered by regression tests. See [e2e/README.md](e2e/README.md).
 
 ```bash
 cd e2e && npm ci && npm test

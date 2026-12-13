@@ -11,3 +11,7 @@ uptimer
 
 # IDE
 .vscode/
+# Local database (created on first run)
+*.db
+*.db-wal
+*.db-shm
